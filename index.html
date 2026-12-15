@@ -1,15 +1,374 @@
-<script
-  src="https://unpkg.com/@vapi-ai/client-sdk-react/dist/embed/widget.umd.js"
-  async
-  type="text/javascript"
-></script>
-<vapi-widget
-  public-key="776b7070-e4fa-4445-a574-a01bfa00efba"
-  assistant-id="c6edf141-ef51-46c0-8d5a-faf66bf7dd3e"
-  mode="chat"
-  theme="light"
-  main-label="Kittelmann & Fischer KI"
-  cta-title="Kostenlosen KI-Chat starten"
-  chat-first-message="Hallo und willkommen bei Kittelmann & Fischer Immobilien! Womit darf ich Ihnen heute helfen?"
-  chat-placeholder="Unverbindlich Fragen stellen und Besichtigungen anfragen"
-></vapi-widget>
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kittelmann &amp; Fischer Immobilien – Region 38 (Prototyp)</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --ink: #161b22;
+      --muted: #57606a;
+      --accent: #1b365d;
+      --accent-soft: #eef3f8;
+      --border: #e2e6ec;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .demo-banner {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+      padding: 8px 16px;
+      text-align: center;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 68px;
+      gap: 16px;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 20px;
+      list-style: none;
+      font-size: 0.92rem;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .nav-links a:hover { color: var(--ink); }
+
+    .hero {
+      padding: 64px 0 48px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.8rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: clamp(1.9rem, 3.6vw, 2.8rem);
+      line-height: 1.18;
+      margin-bottom: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 1.05rem;
+      margin-bottom: 24px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      text-decoration: none;
+      border: 1px solid var(--accent);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--accent);
+    }
+
+    .hero-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(22, 27, 34, 0.04);
+    }
+
+    .hero-card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 10px;
+    }
+
+    .hero-card p {
+      font-size: 0.92rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .region-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .region-tags span {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      color: var(--ink);
+    }
+
+    section {
+      padding: 44px 0;
+    }
+
+    .section-title {
+      font-size: 1.5rem;
+      margin-bottom: 8px;
+    }
+
+    .section-sub {
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+    }
+
+    .card h3 {
+      font-size: 1.05rem;
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .price {
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 1.1rem;
+      margin-top: 12px;
+    }
+
+    footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 28px 0;
+      margin-top: 24px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 780px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+      .hero { padding-top: 40px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="demo-banner">
+    Prototyp-Vorschau für den Chat-Test mit Vapi Web Widget · Beispielinhalte im Stil von Kittelmann &amp; Fischer (Region 38)
+  </div>
+
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#top">Kittelmann &amp; Fischer · Prototyp</a>
+      <ul class="nav-links">
+        <li><a href="#leistungen">Leistungen</a></li>
+        <li><a href="#objekte">Beispiel-Objekte</a></li>
+        <li><a href="#ablauf">Verkaufsablauf</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="badge">Immobilien in der Region 38</span>
+          <h1>Persönliche Immobilienvermittlung – jetzt mit digitalem Chat-Assistenten testen</h1>
+          <p>
+            Diese statische Testseite simuliert den Auftritt eines regionalen Maklerbüros für Verkauf,
+            Wertermittlung und Kaufanfragen, damit du deinen Vapi-Chatbot realistisch auf Desktop und
+            Smartphone prüfen kannst.
+          </p>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="#objekte">Objekte ansehen</a>
+            <a class="btn btn-secondary" href="#leistungen">Leistungen entdecken</a>
+          </div>
+        </div>
+
+        <aside class="hero-card">
+          <h2>Einsatzgebiet &amp; Fokus</h2>
+          <p>
+            Typische Testfragen im Chat: Immobilienbewertung, Besichtigungstermine, Unterlagen oder
+            passende Objekte in der Region.
+          </p>
+          <div class="region-tags">
+            <span>Braunschweig</span>
+            <span>Wolfsburg</span>
+            <span>Wolfenbüttel</span>
+            <span>Salzgitter</span>
+            <span>Helmstedt</span>
+            <span>Gifhorn</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="leistungen">
+      <div class="container">
+        <h2 class="section-title">Kernleistungen</h2>
+        <p class="section-sub">Struktur angelehnt an den Leistungsumfang eines inhabergeführten Maklerbüros.</p>
+        <div class="cards">
+          <div class="card">
+            <h3>Immobilienbewertung</h3>
+            <p>Fundierte Preiseinschätzung für Häuser, Eigentumswohnungen und Anlageobjekte als Startpunkt für den Verkauf.</p>
+          </div>
+          <div class="card">
+            <h3>Moderne Vermarktung</h3>
+            <p>Aufbereitung, Exposé, Drohnen-/360°-Medien, Besichtigungen und Interessenten-Vorprüfung bis zum Notartermin.</p>
+          </div>
+          <div class="card">
+            <h3>Persönliche Begleitung</h3>
+            <p>Direkte Ansprechpartner sowie Unterstützung bei Erbschaft, Trennung oder fehlenden Unterlagen.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="objekte">
+      <div class="container">
+        <h2 class="section-title">Beispiel-Objekte für Chat-Tests</h2>
+        <p class="section-sub">Praktisch, um zu testen, wie dein Chatbot auf konkrete Objekt- oder Lagenfragen reagiert.</p>
+        <div class="cards">
+          <article class="card">
+            <h3>Wohnung · Wolfsburg (Tiergartenbreite)</h3>
+            <p>2-Zimmer-Eigentumswohnung, ca. 61 m², gepflegtes Umfeld und gute Anbindung.</p>
+            <div class="price">Beispiel-Exposé · Demo-Eintrag</div>
+          </article>
+          <article class="card">
+            <h3>Haus · Cremlingen / Schandelah</h3>
+            <p>Großzügiges Wohnhaus mit viel Platz, Garten und ruhiger Lage im Braunschweiger Umland.</p>
+            <div class="price">Beispiel-Exposé · Demo-Eintrag</div>
+          </article>
+          <article class="card">
+            <h3>Renditeobjekt · Wolfenbüttel</h3>
+            <p>Zentral gelegenes Mehrfamilien- bzw. Anlageobjekt mit laufenden Mieteinnahmen.</p>
+            <div class="price">Beispiel-Exposé · Demo-Eintrag</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="ablauf">
+      <div class="container">
+        <h2 class="section-title">Typischer Ablauf beim Verkauf</h2>
+        <p class="section-sub">Hilft dabei, den Gesprächsleitfaden deines Assistenten realistisch durchzuspielen.</p>
+        <div class="cards">
+          <div class="card">
+            <h3>1. Erstgespräch &amp; Bewertung</h3>
+            <p>Eckdaten aufnehmen, Objekt einschätzen und Ziele abstimmen.</p>
+          </div>
+          <div class="card">
+            <h3>2. Unterlagen &amp; Vermarktung</h3>
+            <p>Fehlende Unterlagen klären, Exposé erstellen und Interessenten qualifizieren.</p>
+          </div>
+          <div class="card">
+            <h3>3. Besichtigung &amp; Notar</h3>
+            <p>Termine koordinieren, Kaufvertrag vorbereiten und bis zur Übergabe begleiten.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      Statischer Prototyp für Testzwecke – nicht die offizielle Website von Kittelmann &amp; Fischer Immobilien.
+    </div>
+  </footer>
+
+  <script
+    src="https://unpkg.com/@vapi-ai/client-sdk-react/dist/embed/widget.umd.js"
+    async
+    type="text/javascript"
+  ></script>
+  <vapi-widget
+    public-key="776b7070-e4fa-4445-a574-a01bfa00efba"
+    assistant-id="c6edf141-ef51-46c0-8d5a-faf66bf7dd3e"
+    mode="chat"
+    theme="light"
+    main-label="Kittelmann & Fischer KI"
+    cta-title="Kostenlosen KI-Chat starten"
+    chat-first-message="Hallo und willkommen bei Kittelmann & Fischer Immobilien! Womit darf ich Ihnen heute helfen?"
+    chat-placeholder="Unverbindlich Fragen stellen und Besichtigungen anfragen"
+  ></vapi-widget>
+</body>
+</html>
