@@ -20,6 +20,12 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
+    html,
+    body {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
@@ -245,10 +251,24 @@
       font-size: 0.88rem;
     }
 
+    vapi-widget {
+      max-width: 100vw;
+    }
+
     @media (max-width: 780px) {
       .hero-grid { grid-template-columns: 1fr; }
       .nav-links { display: none; }
       .hero { padding-top: 40px; }
+    }
+
+    @media (max-width: 600px) {
+      vapi-widget {
+        --vapi-widget-width: calc(100vw - 24px);
+        max-width: calc(100vw - 24px);
+        left: 12px !important;
+        right: 12px !important;
+        bottom: 12px !important;
+      }
     }
   </style>
 </head>
@@ -389,7 +409,7 @@
     main-label="Kittelmann & Fischer KI"
     cta-title="Kostenlosen KI-Chat starten"
     chat-first-message="Hallo und willkommen bei Kittelmann & Fischer Immobilien! Womit darf ich Ihnen heute helfen?"
-    chat-placeholder="Unverbindlich Fragen stellen und Besichtigungen anfragen"
+    chat-placeholder="Frage stellen oder Besichtigung anfragen"
   ></vapi-widget>
 </body>
 </html>
