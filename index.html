@@ -22,7 +22,7 @@
 
     html,
     body {
-      overflow-x: hidden;
+      overflow-x: clip;
       max-width: 100%;
     }
 
@@ -251,24 +251,10 @@
       font-size: 0.88rem;
     }
 
-    vapi-widget {
-      max-width: 100vw;
-    }
-
     @media (max-width: 780px) {
       .hero-grid { grid-template-columns: 1fr; }
       .nav-links { display: none; }
       .hero { padding-top: 40px; }
-    }
-
-    @media (max-width: 600px) {
-      vapi-widget {
-        --vapi-widget-width: calc(100vw - 24px);
-        max-width: calc(100vw - 24px);
-        left: 12px !important;
-        right: 12px !important;
-        bottom: 12px !important;
-      }
     }
   </style>
 </head>
@@ -406,10 +392,64 @@
     assistant-id="c6edf141-ef51-46c0-8d5a-faf66bf7dd3e"
     mode="chat"
     theme="light"
+    size="compact"
     main-label="Kittelmann & Fischer KI"
     cta-title="Kostenlosen KI-Chat starten"
     chat-first-message="Hallo und willkommen bei Kittelmann & Fischer Immobilien! Womit darf ich Ihnen heute helfen?"
     chat-placeholder="Frage stellen oder Besichtigung anfragen"
   ></vapi-widget>
+
+  <script>
+    (function () {
+      const mobileStyle = `
+        @media (max-width: 640px) {
+          *, *::before, *::after {
+            box-sizing: border-box !important;
+            max-width: 100vw !important;
+          }
+          [class*="chat"], [class*="panel"], [class*="popup"], [class*="modal"], [class*="drawer"], [class*="widget"] {
+            max-width: calc(100vw - 16px) !important;
+            width: auto !important;
+            min-width: 0 !important;
+            left: 8px !important;
+            right: 8px !important;
+          }
+          input, textarea {
+            min-width: 0 !important;
+            max-width: 100% !important;
+          }
+        }
+      `;
+
+      function patchShadow(widget) {
+        if (!widget || !widget.shadowRoot) return false;
+        if (!widget.shadowRoot.querySelector("#mobile-fix-style")) {
+          const style = document.createElement("style");
+          style.id = "mobile-fix-style";
+          style.textContent = mobileStyle;
+          widget.shadowRoot.appendChild(style);
+        }
+        return true;
+      }
+
+      const observer = new MutationObserver(() => {
+        const widget = document.querySelector("vapi-widget");
+        if (patchShadow(widget)) {
+          observer.disconnect();
+        }
+      });
+
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+
+      const interval = setInterval(() => {
+        const widget = document.querySelector("vapi-widget");
+        if (patchShadow(widget)) {
+          clearInterval(interval);
+        }
+      }, 250);
+
+      setTimeout(() => clearInterval(interval), 10000);
+    })();
+  </script>
 </body>
 </html>
