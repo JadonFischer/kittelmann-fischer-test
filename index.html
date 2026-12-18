@@ -247,17 +247,29 @@
 
     #tts-toggle-btn {
       position: fixed;
-      bottom: 16px;
-      right: 240px;
-      z-index: 2147483647;
-      padding: 8px 12px;
-      border-radius: 8px;
-      border: 1px solid #ccc;
-      background: #fff;
-      color: #111;
-      font-size: 13px;
+      top: 0;
+      left: 0;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid #d5d9dd;
+      background: #ffffff;
+      color: #161718;
+      font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      white-space: nowrap;
       cursor: pointer;
-      max-width: calc(100vw - 32px);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      z-index: 2147483647;
+    }
+
+    #tts-toggle-btn:hover { border-color: #14b8a6; }
+
+    #tts-toggle-btn.on {
+      background: #14b8a6;
+      border-color: #14b8a6;
+      color: #ffffff;
     }
 
     @media (max-width: 780px) {
@@ -266,12 +278,6 @@
       .hero { padding-top: 40px; }
     }
 
-    @media (max-width: 640px) {
-      #tts-toggle-btn {
-        bottom: 76px;
-        right: 12px;
-      }
-    }
   </style>
 </head>
 <body>
@@ -545,16 +551,21 @@
         return "";
       }
 
-      // Button
+      // Button (wird nur bei offenem Chat angezeigt und am Chatfenster ausgerichtet)
       const btn = document.getElementById("tts-toggle-btn") || document.createElement("button");
       btn.id = "tts-toggle-btn";
       btn.type = "button";
-      btn.textContent = "🔈 Vorlesen: Aus";
       if (!btn.parentNode) document.body.appendChild(btn);
+
+      function renderBtn() {
+        btn.textContent = ttsEnabled ? "🔊 Vorlesen: An" : "🔈 Vorlesen: Aus";
+        btn.classList.toggle("on", ttsEnabled);
+      }
+      renderBtn();
 
       btn.addEventListener("click", () => {
         ttsEnabled = !ttsEnabled;
-        btn.textContent = ttsEnabled ? "🔊 Vorlesen: An" : "🔈 Vorlesen: Aus";
+        renderBtn();
         if (!ttsEnabled) {
           clearTimeout(debounceTimer);
           synth.cancel();
@@ -568,6 +579,50 @@
         const latest = extractLatestReply(document.querySelector("vapi-widget"));
         if (latest) speak(latest, true);
       });
+
+      // Chatfenster finden: erstes "fixed"-Element über dem Eingabefeld bzw. "End Chat"-Button
+      function findPanel(widget) {
+        if (!widget) return null;
+        const marker =
+          Array.from(widget.querySelectorAll("button")).find(b => /end chat/i.test(b.textContent || "")) ||
+          widget.querySelector("textarea, input[type='text'], input:not([type])");
+        for (let el = marker; el && el !== document.body; el = el.parentElement) {
+          if (getComputedStyle(el).position === "fixed") return el;
+        }
+        return null;
+      }
+
+      let wasVisible = false;
+      function updateBtn() {
+        const panel = findPanel(document.querySelector("vapi-widget"));
+        let visible = false;
+        if (panel) {
+          const cs = getComputedStyle(panel);
+          const r = panel.getBoundingClientRect();
+          visible = r.width > 80 && r.height > 80 && cs.display !== "none" &&
+                    cs.visibility !== "hidden" && parseFloat(cs.opacity) > 0.1;
+          if (visible) {
+            btn.style.display = "flex";
+            const w = btn.offsetWidth, h = btn.offsetHeight;
+            let top, left = r.right - w - 4;
+            if (r.top >= h + 10) {
+              top = r.top - h - 8;           // über dem Chatfenster
+            } else {
+              top = r.bottom - 90 - h;       // knapp über dem Eingabefeld (kleine Bildschirme)
+              left = r.right - w - 16;
+            }
+            btn.style.top = Math.round(top) + "px";
+            btn.style.left = Math.max(8, Math.round(left)) + "px";
+          }
+        }
+        if (!visible) {
+          btn.style.display = "none";
+          if (wasVisible) synth.cancel();    // Chat geschlossen: Sprachausgabe stoppen
+        }
+        wasVisible = visible;
+      }
+      setInterval(updateBtn, 250);
+      window.addEventListener("resize", updateBtn);
 
       function scheduleSpeak(widget) {
         if (!ttsEnabled) return;
