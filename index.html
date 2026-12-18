@@ -72,9 +72,7 @@
       text-decoration: none;
     }
 
-    .brand span {
-      color: var(--accent);
-    }
+    .brand span { color: var(--accent); }
 
     .nav-links {
       display: flex;
@@ -90,9 +88,7 @@
 
     .nav-links a:hover { color: var(--accent); }
 
-    .hero {
-      padding: 64px 0 48px;
-    }
+    .hero { padding: 64px 0 48px; }
 
     .hero-grid {
       display: grid;
@@ -198,9 +194,7 @@
       color: var(--ink);
     }
 
-    section {
-      padding: 44px 0;
-    }
+    section { padding: 44px 0; }
 
     .section-title {
       font-size: 1.5rem;
@@ -421,6 +415,7 @@
     chat-placeholder="Frage stellen oder Besichtigung anfragen"
   ></vapi-widget>
 
+  <!-- Mobile-Fix für das Widget -->
   <script>
     (function () {
       const mobileStyle = `
@@ -455,127 +450,132 @@
       }
 
       const observer = new MutationObserver(() => {
-        const widget = document.querySelector("vapi-widget");
-        patchShadow(widget);
+        patchShadow(document.querySelector("vapi-widget"));
       });
-
       observer.observe(document.documentElement, { childList: true, subtree: true });
 
       const interval = setInterval(() => {
-        const widget = document.querySelector("vapi-widget");
-        if (patchShadow(widget)) {
-          clearInterval(interval);
-        }
+        if (patchShadow(document.querySelector("vapi-widget"))) clearInterval(interval);
       }, 250);
-
       setTimeout(() => clearInterval(interval), 10000);
     })();
   </script>
 
+  <!-- Vorlesen (Browser-TTS, kostenlos) -->
   <script>
     (function () {
-      if (!("speechSynthesis" in window)) return;
-  
-      let ttsEnabled = true;
+      if (!("speechSynthesis" in window)) {
+        console.warn("[TTS] speechSynthesis wird nicht unterstützt");
+        return;
+      }
+
+      const synth = window.speechSynthesis;
+      let ttsEnabled = false;          // startet aus, Klick = Audio-Freigabe
       let lastSpokenText = "";
       let debounceTimer = null;
-      let cachedDeVoice = null;
-  
+      let deVoice = null;
+
       function pickGermanVoice() {
-        const voices = window.speechSynthesis.getVoices();
-        cachedDeVoice =
-          voices.find((v) => v.lang && v.lang.toLowerCase() === "de-de") ||
-          voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("de")) ||
+        const voices = synth.getVoices();
+        deVoice =
+          voices.find(v => v.lang && v.lang.toLowerCase().replace("_", "-") === "de-de") ||
+          voices.find(v => v.lang && v.lang.toLowerCase().startsWith("de")) ||
           null;
       }
-  
       pickGermanVoice();
-      window.speechSynthesis.onvoiceschanged = pickGermanVoice;
-  
-      function speak(text, forceReplay = false) {
+      synth.onvoiceschanged = pickGermanVoice;
+
+      // Text in Sätze teilen (Chrome bricht lange Utterances oft nach ~15 s ab)
+      function chunk(text) {
+        return text.match(/[^.!?\n]+[.!?]*/g)?.map(s => s.trim()).filter(Boolean) || [text];
+      }
+
+      function speak(text, force = false) {
         if (!ttsEnabled || !text) return;
         const cleaned = text.replace(/\s+/g, " ").trim();
-        if (!cleaned) return;
-        if (!forceReplay && cleaned === lastSpokenText) return;
+        if (!cleaned || (!force && cleaned === lastSpokenText)) return;
         lastSpokenText = cleaned;
-  
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(cleaned);
-        utterance.lang = "de-DE";
-        utterance.rate = 1.0;
-        if (cachedDeVoice) utterance.voice = cachedDeVoice;
-  
-        window.speechSynthesis.speak(utterance);
+
+        synth.cancel();
+        // kleine Pause nach cancel(), sonst verschluckt Chrome manchmal das speak()
+        setTimeout(() => {
+          chunk(cleaned).forEach(part => {
+            const u = new SpeechSynthesisUtterance(part);
+            u.lang = "de-DE";
+            u.rate = 1.0;
+            if (deVoice) u.voice = deVoice;
+            u.onerror = e => console.warn("[TTS] Fehler:", e.error);
+            synth.speak(u);
+          });
+        }, 60);
       }
-  
+
       function extractLatestReply(widget) {
         const root = widget && widget.shadowRoot;
         if (!root) return "";
-  
-        const candidates = Array.from(
-          root.querySelectorAll(
-            '[data-role="assistant"], [data-sender="assistant"], [class*="assistant"], [class*="bot"], [class*="message"]'
-          )
-        );
-  
-        for (let i = candidates.length - 1; i >= 0; i--) {
-          const el = candidates[i];
-          const txt = (el.innerText || "").trim();
-          if (txt && txt.length > 2 && !/^(kostenlosen ki-chat|frage stellen)/i.test(txt)) {
-            return txt;
-          }
+        const nodes = Array.from(root.querySelectorAll(
+          '[data-role="assistant"], [data-sender="assistant"], [class*="assistant"]'
+        ));
+        for (let i = nodes.length - 1; i >= 0; i--) {
+          const txt = (nodes[i].innerText || "").trim();
+          if (txt.length > 2) return txt;
         }
         return "";
       }
-  
+
+      // Button
       const btn = document.getElementById("tts-toggle-btn") || document.createElement("button");
       btn.id = "tts-toggle-btn";
       btn.type = "button";
-      btn.textContent = "Vorlesen: An";
+      btn.textContent = "🔈 Vorlesen: Aus";
       if (!btn.parentNode) document.body.appendChild(btn);
-  
+
       btn.addEventListener("click", () => {
         ttsEnabled = !ttsEnabled;
-        btn.textContent = ttsEnabled ? "Vorlesen: An" : "Vorlesen: Aus";
+        btn.textContent = ttsEnabled ? "🔊 Vorlesen: An" : "🔈 Vorlesen: Aus";
         if (!ttsEnabled) {
           clearTimeout(debounceTimer);
-          window.speechSynthesis.cancel();
-        } else {
-          const widget = document.querySelector("vapi-widget");
-          const latest = extractLatestReply(widget) || lastSpokenText;
-          if (latest) speak(latest, true);
+          synth.cancel();
+          return;
         }
+        // Audio per Nutzer-Klick freischalten (wichtig für Safari/iOS)
+        const unlock = new SpeechSynthesisUtterance(" ");
+        unlock.volume = 0;
+        synth.speak(unlock);
+
+        const latest = extractLatestReply(document.querySelector("vapi-widget"));
+        if (latest) speak(latest, true);
       });
-  
+
       function scheduleSpeak(widget) {
         if (!ttsEnabled) return;
         clearTimeout(debounceTimer);
+        // etwas länger warten, damit gestreamte Antworten fertig sind
         debounceTimer = setTimeout(() => {
           const latest = extractLatestReply(widget);
-          if (latest) speak(latest, false);
-        }, 600);
+          if (latest) speak(latest);
+        }, 1200);
       }
-  
-      function attachMessageObserver(widget) {
+
+      function attach(widget) {
         if (!widget || !widget.shadowRoot || widget.dataset.ttsObserved) return false;
         widget.dataset.ttsObserved = "1";
-  
-        const observer = new MutationObserver(() => scheduleSpeak(widget));
-        observer.observe(widget.shadowRoot, {
-          childList: true,
-          subtree: true,
-          characterData: true,
+        new MutationObserver(() => scheduleSpeak(widget)).observe(widget.shadowRoot, {
+          childList: true, subtree: true, characterData: true
         });
+        console.log("[TTS] Beobachter am Widget aktiv");
         return true;
       }
-  
-      const widget = document.querySelector("vapi-widget");
-      if (!attachMessageObserver(widget)) {
-        const timer = setInterval(() => {
-          const w = document.querySelector("vapi-widget");
-          if (attachMessageObserver(w)) clearInterval(timer);
+
+      if (!attach(document.querySelector("vapi-widget"))) {
+        const t = setInterval(() => {
+          if (attach(document.querySelector("vapi-widget"))) clearInterval(t);
         }, 300);
-        setTimeout(() => clearInterval(timer), 15000);
+        setTimeout(() => {
+          clearInterval(t);
+          if (!document.querySelector("vapi-widget")?.shadowRoot)
+            console.warn("[TTS] Kein offenes shadowRoot gefunden, Auslesen nicht möglich");
+        }, 15000);
       }
     })();
   </script>
