@@ -511,22 +511,35 @@
         }, 60);
       }
 
+      // Eigene Eingaben merken, um sie nicht vorzulesen
+      const norm = t => (t || "").replace(/\s+/g, " ").trim().toLowerCase();
+      const userTexts = new Set();
+      document.addEventListener("input", e => {
+        const el = e.composedPath()[0];
+        if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA") && el.value) {
+          userTexts.add(norm(el.value));
+        }
+      }, true);
+
+      function isUserParagraph(p) {
+        if (userTexts.has(norm(p.innerText || p.textContent))) return true;
+        // Sprechblase rechts ausgerichtet = Nutzer
+        for (let el = p, i = 0; el && i < 5; el = el.parentElement, i++) {
+          if (/(^|\s)(ml-auto|justify-end|self-end|items-end|text-right)(\s|$)/.test(el.className || "")) return true;
+        }
+        return false;
+      }
+
       function extractLatestReply(widget) {
-        // Widget rendert im normalen DOM; shadowRoot nur als Reserve
         const root = widget && (widget.shadowRoot || widget);
         if (!root) return "";
-        // 1. Versuch: eindeutig als Assistent markierte Elemente
-        let nodes = Array.from(root.querySelectorAll(
-          '[data-role="assistant"], [data-sender="assistant"], [class*="assistant"]'
-        ));
-        // 2. Fallback: alle Nachrichten-Elemente, die nicht vom Nutzer stammen
-        if (!nodes.length) {
-          nodes = Array.from(root.querySelectorAll('[class*="message"], [class*="bubble"]'))
-            .filter(el => !/user|visitor|customer|own|self/i.test(el.className + " " + (el.getAttribute("data-role") || "")))
-            .filter(el => !el.querySelector('[class*="message"], [class*="bubble"]')); // nur innerste Elemente
-        }
-        for (let i = nodes.length - 1; i >= 0; i--) {
-          const txt = (nodes[i].innerText || nodes[i].textContent || "").trim();
+        const paras = Array.from(root.querySelectorAll("p"));
+        for (let i = paras.length - 1; i >= 0; i--) {
+          if (isUserParagraph(paras[i])) continue;
+          // Alle Absätze derselben Sprechblase zusammenfassen
+          const parent = paras[i].parentElement;
+          const group = Array.from(parent.children).filter(c => c.tagName === "P" && !isUserParagraph(c));
+          const txt = group.map(c => (c.innerText || c.textContent || "").trim()).join(" ").trim();
           if (txt.length > 2) return txt;
         }
         return "";
