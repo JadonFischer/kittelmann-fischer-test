@@ -251,10 +251,32 @@
       font-size: 0.88rem;
     }
 
+    #tts-toggle-btn {
+      position: fixed;
+      bottom: 16px;
+      right: 240px;
+      z-index: 2147483647;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      background: #fff;
+      color: #111;
+      font-size: 13px;
+      cursor: pointer;
+      max-width: calc(100vw - 32px);
+    }
+
     @media (max-width: 780px) {
       .hero-grid { grid-template-columns: 1fr; }
       .nav-links { display: none; }
       .hero { padding-top: 40px; }
+    }
+
+    @media (max-width: 640px) {
+      #tts-toggle-btn {
+        bottom: 76px;
+        right: 12px;
+      }
     }
   </style>
 </head>
@@ -434,9 +456,7 @@
 
       const observer = new MutationObserver(() => {
         const widget = document.querySelector("vapi-widget");
-        if (patchShadow(widget)) {
-          observer.disconnect();
-        }
+        patchShadow(widget);
       });
 
       observer.observe(document.documentElement, { childList: true, subtree: true });
@@ -449,6 +469,97 @@
       }, 250);
 
       setTimeout(() => clearInterval(interval), 10000);
+    })();
+  </script>
+
+  <script>
+    (function () {
+      if (!("speechSynthesis" in window)) return;
+
+      let ttsEnabled = true;
+      let lastSpokenText = "";
+      let cachedDeVoice = null;
+
+      function pickGermanVoice() {
+        const voices = window.speechSynthesis.getVoices();
+        cachedDeVoice =
+          voices.find((v) => v.lang && v.lang.toLowerCase() === "de-de") ||
+          voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("de")) ||
+          null;
+      }
+
+      pickGermanVoice();
+      window.speechSynthesis.onvoiceschanged = pickGermanVoice;
+
+      function speak(text) {
+        if (!ttsEnabled || !text) return;
+        const cleaned = text.replace(/\s+/g, " ").trim();
+        if (!cleaned || cleaned === lastSpokenText) return;
+        lastSpokenText = cleaned;
+
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(cleaned);
+        utterance.lang = "de-DE";
+        utterance.rate = 1.0;
+        if (cachedDeVoice) utterance.voice = cachedDeVoice;
+
+        window.speechSynthesis.speak(utterance);
+      }
+
+      const btn = document.createElement("button");
+      btn.id = "tts-toggle-btn";
+      btn.type = "button";
+      btn.textContent = "Vorlesen: An";
+      btn.addEventListener("click", () => {
+        ttsEnabled = !ttsEnabled;
+        btn.textContent = ttsEnabled ? "Vorlesen: An" : "Vorlesen: Aus";
+        if (!ttsEnabled) {
+          window.speechSynthesis.cancel();
+        } else if (lastSpokenText) {
+          const replay = lastSpokenText;
+          lastSpokenText = "";
+          speak(replay);
+        }
+      });
+      document.body.appendChild(btn);
+
+      function checkLatestMessage(widget) {
+        if (!ttsEnabled || !widget || !widget.shadowRoot) return;
+        const nodes = widget.shadowRoot.querySelectorAll(
+          '[data-role="assistant"], [class*="assistant"], [class*="bot"], [class*="message"]'
+        );
+        const last = nodes[nodes.length - 1];
+        if (last && last.innerText) {
+          speak(last.innerText);
+        }
+      }
+
+      function attachMessageObserver(widget) {
+        if (!widget || !widget.shadowRoot || widget.dataset.ttsObserved) return false;
+        widget.dataset.ttsObserved = "1";
+
+        const observer = new MutationObserver(() => {
+          checkLatestMessage(widget);
+        });
+
+        observer.observe(widget.shadowRoot, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+        });
+
+        checkLatestMessage(widget);
+        return true;
+      }
+
+      const widget = document.querySelector("vapi-widget");
+      if (!attachMessageObserver(widget)) {
+        const timer = setInterval(() => {
+          const w = document.querySelector("vapi-widget");
+          if (attachMessageObserver(w)) clearInterval(timer);
+        }, 300);
+        setTimeout(() => clearInterval(timer), 15000);
+      }
     })();
   </script>
 </body>
