@@ -475,11 +475,12 @@
   <script>
     (function () {
       if (!("speechSynthesis" in window)) return;
-
+  
       let ttsEnabled = true;
       let lastSpokenText = "";
+      let debounceTimer = null;
       let cachedDeVoice = null;
-
+  
       function pickGermanVoice() {
         const voices = window.speechSynthesis.getVoices();
         cachedDeVoice =
@@ -487,71 +488,87 @@
           voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("de")) ||
           null;
       }
-
+  
       pickGermanVoice();
       window.speechSynthesis.onvoiceschanged = pickGermanVoice;
-
-      function speak(text) {
+  
+      function speak(text, forceReplay = false) {
         if (!ttsEnabled || !text) return;
         const cleaned = text.replace(/\s+/g, " ").trim();
-        if (!cleaned || cleaned === lastSpokenText) return;
+        if (!cleaned) return;
+        if (!forceReplay && cleaned === lastSpokenText) return;
         lastSpokenText = cleaned;
-
+  
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(cleaned);
         utterance.lang = "de-DE";
         utterance.rate = 1.0;
         if (cachedDeVoice) utterance.voice = cachedDeVoice;
-
+  
         window.speechSynthesis.speak(utterance);
       }
-
-      const btn = document.createElement("button");
+  
+      function extractLatestReply(widget) {
+        const root = widget && widget.shadowRoot;
+        if (!root) return "";
+  
+        const candidates = Array.from(
+          root.querySelectorAll(
+            '[data-role="assistant"], [data-sender="assistant"], [class*="assistant"], [class*="bot"], [class*="message"]'
+          )
+        );
+  
+        for (let i = candidates.length - 1; i >= 0; i--) {
+          const el = candidates[i];
+          const txt = (el.innerText || "").trim();
+          if (txt && txt.length > 2 && !/^(kostenlosen ki-chat|frage stellen)/i.test(txt)) {
+            return txt;
+          }
+        }
+        return "";
+      }
+  
+      const btn = document.getElementById("tts-toggle-btn") || document.createElement("button");
       btn.id = "tts-toggle-btn";
       btn.type = "button";
       btn.textContent = "Vorlesen: An";
+      if (!btn.parentNode) document.body.appendChild(btn);
+  
       btn.addEventListener("click", () => {
         ttsEnabled = !ttsEnabled;
         btn.textContent = ttsEnabled ? "Vorlesen: An" : "Vorlesen: Aus";
         if (!ttsEnabled) {
+          clearTimeout(debounceTimer);
           window.speechSynthesis.cancel();
-        } else if (lastSpokenText) {
-          const replay = lastSpokenText;
-          lastSpokenText = "";
-          speak(replay);
+        } else {
+          const widget = document.querySelector("vapi-widget");
+          const latest = extractLatestReply(widget) || lastSpokenText;
+          if (latest) speak(latest, true);
         }
       });
-      document.body.appendChild(btn);
-
-      function checkLatestMessage(widget) {
-        if (!ttsEnabled || !widget || !widget.shadowRoot) return;
-        const nodes = widget.shadowRoot.querySelectorAll(
-          '[data-role="assistant"], [class*="assistant"], [class*="bot"], [class*="message"]'
-        );
-        const last = nodes[nodes.length - 1];
-        if (last && last.innerText) {
-          speak(last.innerText);
-        }
+  
+      function scheduleSpeak(widget) {
+        if (!ttsEnabled) return;
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          const latest = extractLatestReply(widget);
+          if (latest) speak(latest, false);
+        }, 600);
       }
-
+  
       function attachMessageObserver(widget) {
         if (!widget || !widget.shadowRoot || widget.dataset.ttsObserved) return false;
         widget.dataset.ttsObserved = "1";
-
-        const observer = new MutationObserver(() => {
-          checkLatestMessage(widget);
-        });
-
+  
+        const observer = new MutationObserver(() => scheduleSpeak(widget));
         observer.observe(widget.shadowRoot, {
           childList: true,
           subtree: true,
           characterData: true,
         });
-
-        checkLatestMessage(widget);
         return true;
       }
-
+  
       const widget = document.querySelector("vapi-widget");
       if (!attachMessageObserver(widget)) {
         const timer = setInterval(() => {
