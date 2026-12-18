@@ -398,6 +398,16 @@
     </div>
   </footer>
 
+  <!-- Shadow DOMs offen erzwingen, damit das Vorlese-Skript den Chat-Text lesen kann (muss VOR dem Widget-Skript stehen) -->
+  <script>
+    (function () {
+      const _attach = Element.prototype.attachShadow;
+      Element.prototype.attachShadow = function (init) {
+        return _attach.call(this, Object.assign({}, init, { mode: "open" }));
+      };
+    })();
+  </script>
+
   <script
     src="https://unpkg.com/@vapi-ai/client-sdk-react/dist/embed/widget.umd.js"
     async
@@ -513,11 +523,18 @@
       function extractLatestReply(widget) {
         const root = widget && widget.shadowRoot;
         if (!root) return "";
-        const nodes = Array.from(root.querySelectorAll(
+        // 1. Versuch: eindeutig als Assistent markierte Elemente
+        let nodes = Array.from(root.querySelectorAll(
           '[data-role="assistant"], [data-sender="assistant"], [class*="assistant"]'
         ));
+        // 2. Fallback: alle Nachrichten-Elemente, die nicht vom Nutzer stammen
+        if (!nodes.length) {
+          nodes = Array.from(root.querySelectorAll('[class*="message"], [class*="bubble"]'))
+            .filter(el => !/user|visitor|customer|own|self/i.test(el.className + " " + (el.getAttribute("data-role") || "")))
+            .filter(el => !el.querySelector('[class*="message"], [class*="bubble"]')); // nur innerste Elemente
+        }
         for (let i = nodes.length - 1; i >= 0; i--) {
-          const txt = (nodes[i].innerText || "").trim();
+          const txt = (nodes[i].innerText || nodes[i].textContent || "").trim();
           if (txt.length > 2) return txt;
         }
         return "";
