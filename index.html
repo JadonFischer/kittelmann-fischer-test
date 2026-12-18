@@ -398,16 +398,6 @@
     </div>
   </footer>
 
-  <!-- Shadow DOMs offen erzwingen, damit das Vorlese-Skript den Chat-Text lesen kann (muss VOR dem Widget-Skript stehen) -->
-  <script>
-    (function () {
-      const _attach = Element.prototype.attachShadow;
-      Element.prototype.attachShadow = function (init) {
-        return _attach.call(this, Object.assign({}, init, { mode: "open" }));
-      };
-    })();
-  </script>
-
   <script
     src="https://unpkg.com/@vapi-ai/client-sdk-react/dist/embed/widget.umd.js"
     async
@@ -505,6 +495,7 @@
         const cleaned = text.replace(/\s+/g, " ").trim();
         if (!cleaned || (!force && cleaned === lastSpokenText)) return;
         lastSpokenText = cleaned;
+        console.log("[TTS] Lese vor:", cleaned);
 
         synth.cancel();
         // kleine Pause nach cancel(), sonst verschluckt Chrome manchmal das speak()
@@ -521,7 +512,8 @@
       }
 
       function extractLatestReply(widget) {
-        const root = widget && widget.shadowRoot;
+        // Widget rendert im normalen DOM; shadowRoot nur als Reserve
+        const root = widget && (widget.shadowRoot || widget);
         if (!root) return "";
         // 1. Versuch: eindeutig als Assistent markierte Elemente
         let nodes = Array.from(root.querySelectorAll(
@@ -575,9 +567,9 @@
       }
 
       function attach(widget) {
-        if (!widget || !widget.shadowRoot || widget.dataset.ttsObserved) return false;
+        if (!widget || widget.dataset.ttsObserved) return false;
         widget.dataset.ttsObserved = "1";
-        new MutationObserver(() => scheduleSpeak(widget)).observe(widget.shadowRoot, {
+        new MutationObserver(() => scheduleSpeak(widget)).observe(widget.shadowRoot || widget, {
           childList: true, subtree: true, characterData: true
         });
         console.log("[TTS] Beobachter am Widget aktiv");
@@ -588,11 +580,7 @@
         const t = setInterval(() => {
           if (attach(document.querySelector("vapi-widget"))) clearInterval(t);
         }, 300);
-        setTimeout(() => {
-          clearInterval(t);
-          if (!document.querySelector("vapi-widget")?.shadowRoot)
-            console.warn("[TTS] Kein offenes shadowRoot gefunden, Auslesen nicht möglich");
-        }, 15000);
+        setTimeout(() => clearInterval(t), 15000);
       }
     })();
   </script>
